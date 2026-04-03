@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dev Tools - Preview</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; display: flex; height: 100vh; overflow: hidden; }
+
+  /* Sidebar */
+  .sidebar { width: 220px; background: #1e293b; border-right: 1px solid #334155; display: flex; flex-direction: column; flex-shrink: 0; }
+  .sidebar-logo { padding: 20px; font-size: 18px; font-weight: 700; color: #a78bfa; border-bottom: 1px solid #334155; letter-spacing: -0.5px; }
+  .sidebar-nav { padding: 8px 0; flex: 1; }
+  .nav-item { padding: 10px 20px; font-size: 14px; color: #94a3b8; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; gap: 10px; }
+  .nav-item:hover { color: #e2e8f0; background: #ffffff08; }
+  .nav-item.active { color: #a78bfa; background: #a78bfa15; border-left: 3px solid #a78bfa; padding-left: 17px; }
+  .nav-icon { width: 18px; text-align: center; font-size: 15px; }
+
+  /* Main */
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .toolbar { padding: 16px 24px; border-bottom: 1px solid #334155; display: flex; align-items: center; justify-content: space-between; }
+  .toolbar h1 { font-size: 20px; font-weight: 600; }
+  .content { flex: 1; padding: 24px; overflow-y: auto; }
+
+  /* Panels */
+  .panels { display: flex; gap: 16px; height: calc(100vh - 200px); }
+  .panel { flex: 1; display: flex; flex-direction: column; }
+  .panel-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #64748b; margin-bottom: 8px; font-weight: 600; }
+  .panel textarea, .panel-output { flex: 1; background: #0f0f23; border: 1px solid #334155; border-radius: 8px; padding: 16px; font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace; font-size: 13px; color: #7dd3fc; resize: none; outline: none; line-height: 1.6; }
+  .panel textarea:focus { border-color: #a78bfa; }
+  .panel-output { overflow-y: auto; white-space: pre-wrap; word-break: break-all; }
+
+  /* Buttons */
+  .actions { display: flex; gap: 8px; margin-top: 16px; }
+  .btn { padding: 8px 18px; border-radius: 6px; border: none; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; }
+  .btn-primary { background: #a78bfa; color: #fff; }
+  .btn-primary:hover { background: #8b5cf6; }
+  .btn-secondary { background: #334155; color: #cbd5e1; }
+  .btn-secondary:hover { background: #475569; }
+  .btn-sm { padding: 4px 10px; font-size: 12px; }
+
+  /* Error */
+  .error { color: #f87171; font-size: 13px; margin-top: 8px; }
+
+  /* Options bar */
+  .options-bar { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+  .option-group { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #94a3b8; }
+  .option-group select { background: #1e293b; border: 1px solid #334155; color: #e2e8f0; padding: 4px 8px; border-radius: 4px; font-size: 13px; }
+
+  /* Tab content areas */
+  .tool-page { display: none; }
+  .tool-page.active { display: flex; flex-direction: column; height: 100%; }
+
+  /* UUID tool */
+  .uuid-output { background: #0f0f23; border: 1px solid #334155; border-radius: 8px; padding: 16px; font-family: monospace; font-size: 14px; color: #7dd3fc; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .uuid-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+
+  /* Timestamp tool */
+  .current-time { background: #1e293b; border-radius: 8px; padding: 16px; margin-bottom: 20px; display: flex; gap: 24px; }
+  .time-block { display: flex; flex-direction: column; gap: 4px; }
+  .time-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #64748b; font-weight: 600; }
+  .time-value { font-family: monospace; font-size: 16px; color: #7dd3fc; }
+  .converter-row { display: flex; gap: 16px; align-items: flex-end; margin-bottom: 16px; }
+  .converter-row .field { flex: 1; }
+  .converter-row label { display: block; font-size: 12px; color: #94a3b8; margin-bottom: 6px; }
+  .converter-row input { width: 100%; background: #0f0f23; border: 1px solid #334155; border-radius: 6px; padding: 10px 14px; font-family: monospace; font-size: 14px; color: #7dd3fc; outline: none; }
+  .converter-row input:focus { border-color: #a78bfa; }
+  .result-box { background: #0f0f23; border: 1px solid #334155; border-radius: 8px; padding: 16px; }
+  .result-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; }
+  .result-row:not(:last-child) { border-bottom: 1px solid #1e293b; }
+  .result-key { font-size: 12px; color: #64748b; text-transform: uppercase; }
+  .result-val { font-family: monospace; font-size: 14px; color: #7dd3fc; }
+
+  /* Base64 toggle */
+  .toggle-group { display: flex; background: #1e293b; border-radius: 6px; overflow: hidden; border: 1px solid #334155; }
+  .toggle-btn { padding: 6px 16px; font-size: 13px; cursor: pointer; color: #94a3b8; transition: all 0.15s; border: none; background: none; }
+  .toggle-btn.active { background: #a78bfa; color: #fff; }
+
+  /* Copy feedback */
+  .copied { color: #34d399 !important; }
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="sidebar-logo">Dev Tools</div>
+  <nav class="sidebar-nav">
+    <div class="nav-item active" onclick="switchTool('json', this)">
+      <span class="nav-icon">{}</span> JSON Formatter
+    </div>
+    <div class="nav-item" onclick="switchTool('uuid', this)">
+      <span class="nav-icon">#</span> UUID Generator
+    </div>
+    <div class="nav-item" onclick="switchTool('base64', this)">
+      <span class="nav-icon">B</span> Base64 Converter
+    </div>
+    <div class="nav-item" onclick="switchTool('timestamp', this)">
+      <span class="nav-icon">T</span> Timestamp Converter
+    </div>
+    <div class="nav-item" onclick="switchTool('gzip', this)">
+      <span class="nav-icon">Z</span> GZIP Converter
+    </div>
+    <div class="nav-item" onclick="switchTool('url', this)">
+      <span class="nav-icon">%</span> URL Encode
+    </div>
+    <div class="nav-item" onclick="switchTool('hash', this)">
+      <span class="nav-icon">#</span> Hash Generator
+    </div>
+  </nav>
+</div>
+
+<div class="main">
+  <!-- JSON Formatter -->
+  <div class="tool-page active" id="tool-json">
+    <div class="toolbar"><h1>JSON Formatter</h1></div>
+    <div class="content">
+      <div class="options-bar">
+        <div class="option-group">
+          Indent: <select id="indent-size"><option value="2">2 spaces</option><option value="4">4 spaces</option></select>
+        </div>
+      </div>
+      <div class="panels">
+        <div class="panel">
+          <div class="panel-label">Input</div>
+          <textarea id="json-input" placeholder='Paste JSON here...'>{"name":"claude","type":"ai","capabilities":["code","analysis","conversation"],"version":4,"metadata":{"company":"Anthropic","year":2024}}</textarea>
+        </div>
+        <div class="panel">
+          <div class="panel-label">Output</div>
+          <div class="panel-output" id="json-output"></div>
+        </div>
+      </div>
+      <div id="json-error" class="error"></div>
+      <div class="actions">
+        <button class="btn btn-primary" onclick="formatJson()">Format</button>
+        <button class="btn btn-secondary" onclick="minifyJson()">Minify</button>
+        <button class="btn btn-secondary" onclick="copyResult('json-output')">Copy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- UUID Generator -->
+  <div class="tool-page" id="tool-uuid">
+    <div class="toolbar"><h1>UUID Generator</h1></div>
+    <div class="content">
+      <div class="options-bar">
+        <div class="option-group">
+          Count: <select id="uuid-count"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="20">20</option></select>
+        </div>
+      </div>
+      <div class="actions" style="margin-top:0;margin-bottom:16px;">
+        <button class="btn btn-primary" onclick="generateUuids()">Generate</button>
+        <button class="btn btn-secondary" onclick="copyAllUuids()">Copy All</button>
+        <button class="btn btn-secondary" onclick="clearUuids()">Clear</button>
+      </div>
+      <div class="uuid-list" id="uuid-list"></div>
+    </div>
+  </div>
+
+  <!-- Base64 Converter -->
+  <div class="tool-page" id="tool-base64">
+    <div class="toolbar">
+      <h1>Base64 Converter</h1>
+    </div>
+    <div class="content">
+      <div class="panels">
+        <div class="panel">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+            <div class="panel-label" id="b64-left-label" style="margin-bottom:0;">Plain Text</div>
+            <div class="toggle-group">
+              <button class="toggle-btn active" id="b64-encode-btn" onclick="setBase64Mode('encode')">Encode &rarr;</button>
+              <button class="toggle-btn" id="b64-decode-btn" onclick="setBase64Mode('decode')">&larr; Decode</button>
+            </div>
+          </div>
+          <textarea id="base64-left" placeholder="Enter text to encode..." style="flex:1; background:#0f0f23; border:1px solid #334155; border-radius:8px; padding:16px; font-family:'Cascadia Code','Fira Code','JetBrains Mono',monospace; font-size:13px; color:#7dd3fc; resize:none; outline:none; line-height:1.6;">Hello, Dev Tools!</textarea>
+          <div class="actions" style="margin-top:8px;">
+            <button class="btn btn-secondary btn-sm" onclick="copyResult('base64-left')">Copy</button>
+            <button class="btn btn-secondary btn-sm" onclick="document.getElementById('base64-left').value=''; document.getElementById('base64-error').textContent='';">Clear</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+            <div class="panel-label" id="b64-right-label" style="margin-bottom:0;">Base64</div>
+          </div>
+          <textarea id="base64-right" placeholder="Enter Base64 to decode..." style="flex:1; background:#0f0f23; border:1px solid #334155; border-radius:8px; padding:16px; font-family:'Cascadia Code','Fira Code','JetBrains Mono',monospace; font-size:13px; color:#7dd3fc; resize:none; outline:none; line-height:1.6;"></textarea>
+          <div class="actions" style="margin-top:8px;">
+            <button class="btn btn-secondary btn-sm" onclick="copyResult('base64-right')">Copy</button>
+            <button class="btn btn-secondary btn-sm" onclick="document.getElementById('base64-right').value=''; document.getElementById('base64-error').textContent='';">Clear</button>
+          </div>
+        </div>
+      </div>
+      <div id="base64-error" class="error"></div>
+    </div>
+  </div>
+
+  <!-- Timestamp Converter -->
+  <div class="tool-page" id="tool-timestamp">
+    <div class="toolbar"><h1>Timestamp Converter</h1></div>
+    <div class="content">
+      <div class="current-time">
+        <div class="time-block" style="flex:1;">
+          <div class="time-label">Current Timestamp (ms)</div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <div class="time-value" id="current-ts"></div>
+            <button class="btn btn-secondary btn-sm" onclick="copyText(this, document.getElementById('current-ts').textContent)">Copy</button>
+          </div>
+        </div>
+        <div class="time-block" style="flex:1;">
+          <div class="time-label">Current Time</div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <div class="time-value" id="current-time"></div>
+            <button class="btn btn-secondary btn-sm" onclick="copyText(this, document.getElementById('current-time').textContent)">Copy</button>
+          </div>
+        </div>
+      </div>
+      <div class="converter-row">
+        <div class="field">
+          <label>Input (timestamp ms or date time)</label>
+          <input type="text" id="ts-input" placeholder="e.g. 1712150400000 or 2024-04-03 12:00:00">
+        </div>
+        <button class="btn btn-primary" onclick="convertTs()">Convert</button>
+      </div>
+      <div class="converter-row">
+        <div class="field">
+          <label>Target UTC Offsets (comma separated)</label>
+          <input type="text" id="tz-targets" placeholder="e.g. +9, -5, 0, +1" value="+8, +9, -5, 0" style="width:100%; background:#0f0f23; border:1px solid #334155; border-radius:6px; padding:10px 14px; font-family:monospace; font-size:14px; color:#7dd3fc; outline:none;">
+        </div>
+      </div>
+      <div class="result-box" id="ts-result" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- GZIP Converter -->
+  <div class="tool-page" id="tool-gzip">
+    <div class="toolbar"><h1>GZIP Converter</h1></div>
+    <div class="content">
+      <div class="panels">
+        <div class="panel">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+            <div class="panel-label" style="margin-bottom:0;">Plain Text</div>
+            <div class="toggle-group">
+              <button class="toggle-btn active" id="gzip-compress-btn" onclick="gzipConvert('compress')">Compress &rarr;</button>
+              <button class="toggle-btn" id="gzip-decompress-btn" onclick="gzipConvert('decompress')">&larr; Decompress</button>
+            </div>
+          </div>
+          <textarea id="gzip-left" placeholder="Enter text to compress..." style="flex:1; background:#0f0f23; border:1px solid #334155; border-radius:8px; padding:16px; font-family:'Cascadia Code','Fira Code','JetBrains Mono',monospace; font-size:13px; color:#7dd3fc; resize:none; outline:none; line-height:1.6;"></textarea>
+          <div class="actions" style="margin-top:8px;">
+            <button class="btn btn-secondary btn-sm" onclick="copyResult('gzip-left')">Copy</button>
+            <button class="btn btn-secondary btn-sm" onclick="document.getElementById('gzip-left').value='';">Clear</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+            <div class="panel-label" style="margin-bottom:0;">GZIP (Base64)</div>
+          </div>
+          <textarea id="gzip-right" placeholder="Enter GZIP Base64 to decompress..." style="flex:1; background:#0f0f23; border:1px solid #334155; border-radius:8px; padding:16px; font-family:'Cascadia Code','Fira Code','JetBrains Mono',monospace; font-size:13px; color:#7dd3fc; resize:none; outline:none; line-height:1.6;"></textarea>
+          <div class="actions" style="margin-top:8px;">
+            <button class="btn btn-secondary btn-sm" onclick="copyResult('gzip-right')">Copy</button>
+            <button class="btn btn-secondary btn-sm" onclick="document.getElementById('gzip-right').value='';">Clear</button>
+          </div>
+        </div>
+      </div>
+      <div id="gzip-error" class="error"></div>
+      <div id="gzip-info" style="font-size:12px; color:#64748b; margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <!-- URL Encode -->
+  <div class="tool-page" id="tool-url">
+    <div class="toolbar"><h1>URL Encode / Decode</h1></div>
+    <div class="content">
+      <div class="panels">
+        <div class="panel">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+            <div class="panel-label" style="margin-bottom:0;">Plain Text</div>
+            <div class="toggle-group">
+              <button class="toggle-btn active" id="url-encode-btn" onclick="urlConvert('encode')">Encode &rarr;</button>
+              <button class="toggle-btn" id="url-decode-btn" onclick="urlConvert('decode')">&larr; Decode</button>
+            </div>
+          </div>
+          <textarea id="url-left" placeholder="Enter text to encode..." style="flex:1; background:#0f0f23; border:1px solid #334155; border-radius:8px; padding:16px; font-family:'Cascadia Code','Fira Code','JetBrains Mono',monospace; font-size:13px; color:#7dd3fc; resize:none; outline:none; line-height:1.6;">Hello World! 你好世界 @#$%</textarea>
+          <div class="actions" style="margin-top:8px;">
+            <button class="btn btn-secondary btn-sm" onclick="copyResult('url-left')">Copy</button>
+            <button class="btn btn-secondary btn-sm" onclick="document.getElementById('url-left').value='';">Clear</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+            <div class="panel-label" style="margin-bottom:0;">URL Encoded</div>
+          </div>
+          <textarea id="url-right" placeholder="Enter URL encoded text to decode..." style="flex:1; background:#0f0f23; border:1px solid #334155; border-radius:8px; padding:16px; font-family:'Cascadia Code','Fira Code','JetBrains Mono',monospace; font-size:13px; color:#7dd3fc; resize:none; outline:none; line-height:1.6;"></textarea>
+          <div class="actions" style="margin-top:8px;">
+            <button class="btn btn-secondary btn-sm" onclick="copyResult('url-right')">Copy</button>
+            <button class="btn btn-secondary btn-sm" onclick="document.getElementById('url-right').value='';">Clear</button>
+          </div>
+        </div>
+      </div>
+      <div id="url-error" class="error"></div>
+    </div>
+  </div>
+
+  <!-- Hash Generator -->
+  <div class="tool-page" id="tool-hash">
+    <div class="toolbar"><h1>Hash Generator</h1></div>
+    <div class="content">
+      <div class="panel" style="margin-bottom:16px;">
+        <div class="panel-label">Input</div>
+        <textarea id="hash-input" placeholder="Enter text to hash..." style="width:100%; height:120px; background:#0f0f23; border:1px solid #334155; border-radius:8px; padding:16px; font-family:'Cascadia Code','Fira Code','JetBrains Mono',monospace; font-size:13px; color:#7dd3fc; resize:none; outline:none; line-height:1.6;"></textarea>
+      </div>
+      <div class="actions" style="margin-bottom:16px;">
+        <button class="btn btn-primary" onclick="generateHashes()">Generate Hashes</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('hash-input').value=''; document.getElementById('hash-results').style.display='none';">Clear</button>
+      </div>
+      <div class="result-box" id="hash-results" style="display:none;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Navigation
+function switchTool(name, el) {
+  document.querySelectorAll('.tool-page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('tool-' + name).classList.add('active');
+  el.classList.add('active');
+}
+
+// JSON Formatter
+function formatJson() {
+  const input = document.getElementById('json-input').value;
+  const indent = parseInt(document.getElementById('indent-size').value);
+  const errEl = document.getElementById('json-error');
+  try {
+    const obj = JSON.parse(input);
+    document.getElementById('json-output').textContent = JSON.stringify(obj, null, indent);
+    errEl.textContent = '';
+  } catch (e) {
+    errEl.textContent = 'Invalid JSON: ' + e.message;
+    document.getElementById('json-output').textContent = '';
+  }
+}
+function minifyJson() {
+  const input = document.getElementById('json-input').value;
+  const errEl = document.getElementById('json-error');
+  try {
+    const obj = JSON.parse(input);
+    document.getElementById('json-output').textContent = JSON.stringify(obj);
+    errEl.textContent = '';
+  } catch (e) {
+    errEl.textContent = 'Invalid JSON: ' + e.message;
+  }
+}
+
+// UUID
+function generateUuids() {
+  const count = parseInt(document.getElementById('uuid-count').value);
+  const list = document.getElementById('uuid-list');
+  for (let i = 0; i < count; i++) {
+    const uuid = crypto.randomUUID();
+    const el = document.createElement('div');
+    el.className = 'uuid-output';
+    el.innerHTML = '<span>' + uuid + '</span><button class="btn btn-secondary btn-sm" onclick="copyText(this, \'' + uuid + '\')">Copy</button>';
+    list.prepend(el);
+  }
+}
+function copyAllUuids() {
+  const items = document.querySelectorAll('#uuid-list .uuid-output span');
+  const text = Array.from(items).map(s => s.textContent).join('\n');
+  navigator.clipboard.writeText(text);
+}
+function clearUuids() {
+  document.getElementById('uuid-list').innerHTML = '';
+}
+
+// Base64
+function setBase64Mode(mode) {
+  document.getElementById('b64-encode-btn').classList.toggle('active', mode === 'encode');
+  document.getElementById('b64-decode-btn').classList.toggle('active', mode === 'decode');
+  const errEl = document.getElementById('base64-error');
+  errEl.textContent = '';
+  const left = document.getElementById('base64-left');
+  const right = document.getElementById('base64-right');
+  try {
+    if (mode === 'encode') {
+      right.value = btoa(unescape(encodeURIComponent(left.value)));
+    } else {
+      left.value = decodeURIComponent(escape(atob(right.value)));
+    }
+  } catch (e) {
+    errEl.textContent = 'Error: ' + e.message;
+  }
+}
+
+// Timestamp
+function updateClock() {
+  const now = new Date();
+  document.getElementById('current-ts').textContent = now.getTime();
+  document.getElementById('current-time').textContent = now.toLocaleString('zh-TW', { hour12: false });
+  requestAnimationFrame(updateClock);
+}
+updateClock();
+
+function convertTs() {
+  const val = document.getElementById('ts-input').value.trim();
+  if (!val) return;
+  const el = document.getElementById('ts-result');
+  let d;
+  if (/^\d+$/.test(val)) {
+    d = new Date(parseInt(val));
+  } else {
+    // Normalize date separators: support both / and -
+    const normalized = val.replace(/(\d{4})[/](\d{1,2})[/](\d{1,2})/, '$1-$2-$3');
+    d = new Date(normalized);
+  }
+  if (isNaN(d.getTime())) { el.innerHTML = '<div style="color:#f87171">Invalid input</div>'; el.style.display='block'; return; }
+  const ms = d.getTime();
+  const utcMs = d.getTime();
+  let html = row('Timestamp (ms)', ms);
+  html += row('Local Time', d.toLocaleString('zh-TW', { hour12: false }));
+  // Timezone conversions
+  const targetsStr = document.getElementById('tz-targets').value.trim();
+  if (targetsStr) {
+    const utcDate = new Date(utcMs);
+    const targets = targetsStr.split(',').map(s => s.trim()).filter(Boolean);
+    for (const t of targets) {
+      const offset = parseOffset(t);
+      if (isNaN(offset)) {
+        html += '<div class="result-row"><span class="result-key" style="color:#f87171">' + t + ' (invalid)</span><span class="result-val">-</span></div>';
+        continue;
+      }
+      html += row(formatOffsetLabel(offset), formatWithOffset(utcDate, offset));
+    }
+  }
+  el.innerHTML = html;
+  el.style.display = 'block';
+}
+function row(key, val) {
+  return '<div class="result-row"><span class="result-key">' + key + '</span><span class="result-val">' + val + '</span></div>';
+}
+
+// Timezone Converter
+function parseOffset(str) {
+  str = str.trim().replace(/UTC/i, '');
+  if (str === '' || str === '0') return 0;
+  const match = str.match(/^([+-]?)(\d+(?:\.\d+)?)$/);
+  if (!match) return NaN;
+  const val = parseFloat(match[2]);
+  return match[1] === '-' ? -val : val;
+}
+function formatWithOffset(utcDate, offsetHours) {
+  const d = new Date(utcDate.getTime() + offsetHours * 3600000);
+  const pad = n => String(n).padStart(2, '0');
+  return d.getUTCFullYear() + '-' + pad(d.getUTCMonth()+1) + '-' + pad(d.getUTCDate()) + ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds());
+}
+function formatOffsetLabel(h) {
+  const sign = h >= 0 ? '+' : '-';
+  const abs = Math.abs(h);
+  const hrs = Math.floor(abs);
+  const mins = Math.round((abs - hrs) * 60);
+  return 'UTC' + sign + String(hrs).padStart(2,'0') + ':' + String(mins).padStart(2,'0');
+}
+
+// GZIP Converter (using CompressionStream API)
+async function gzipConvert(mode) {
+  document.getElementById('gzip-compress-btn').classList.toggle('active', mode === 'compress');
+  document.getElementById('gzip-decompress-btn').classList.toggle('active', mode === 'decompress');
+  const errEl = document.getElementById('gzip-error');
+  const infoEl = document.getElementById('gzip-info');
+  errEl.textContent = '';
+  infoEl.textContent = '';
+  try {
+    if (mode === 'compress') {
+      const input = document.getElementById('gzip-left').value;
+      const encoded = new TextEncoder().encode(input);
+      const cs = new CompressionStream('gzip');
+      const writer = cs.writable.getWriter();
+      writer.write(encoded);
+      writer.close();
+      const compressed = await new Response(cs.readable).arrayBuffer();
+      const bytes = new Uint8Array(compressed);
+      let binary = '';
+      bytes.forEach(b => binary += String.fromCharCode(b));
+      document.getElementById('gzip-right').value = btoa(binary);
+      const ratio = input.length > 0 ? ((1 - bytes.length / encoded.length) * 100).toFixed(1) : 0;
+      infoEl.textContent = 'Original: ' + encoded.length + ' bytes | Compressed: ' + bytes.length + ' bytes | Ratio: ' + ratio + '%';
+    } else {
+      const b64 = document.getElementById('gzip-right').value;
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const ds = new DecompressionStream('gzip');
+      const writer = ds.writable.getWriter();
+      writer.write(bytes);
+      writer.close();
+      const decompressed = await new Response(ds.readable).arrayBuffer();
+      document.getElementById('gzip-left').value = new TextDecoder().decode(decompressed);
+    }
+  } catch (e) {
+    errEl.textContent = 'Error: ' + e.message;
+  }
+}
+
+// URL Encode/Decode
+function urlConvert(mode) {
+  document.getElementById('url-encode-btn').classList.toggle('active', mode === 'encode');
+  document.getElementById('url-decode-btn').classList.toggle('active', mode === 'decode');
+  const errEl = document.getElementById('url-error');
+  errEl.textContent = '';
+  try {
+    if (mode === 'encode') {
+      document.getElementById('url-right').value = encodeURIComponent(document.getElementById('url-left').value);
+    } else {
+      document.getElementById('url-left').value = decodeURIComponent(document.getElementById('url-right').value);
+    }
+  } catch (e) {
+    errEl.textContent = 'Error: ' + e.message;
+  }
+}
+
+// Hash Generator
+async function generateHashes() {
+  const input = document.getElementById('hash-input').value;
+  const encoded = new TextEncoder().encode(input);
+  const el = document.getElementById('hash-results');
+  const algos = ['MD5', 'SHA-1', 'SHA-256', 'SHA-384', 'SHA-512'];
+  let html = '';
+  for (const algo of algos) {
+    if (algo === 'MD5') {
+      // MD5 not in SubtleCrypto, use simple implementation
+      const h = md5(input);
+      html += '<div class="result-row" style="cursor:pointer" onclick="copyText(this.querySelector(\'.btn\'),\'' + h + '\')"><span class="result-key">MD5</span><span class="result-val" style="font-size:12px;">' + h + '</span><button class="btn btn-secondary btn-sm" style="margin-left:8px;flex-shrink:0">Copy</button></div>';
+    } else {
+      const hash = await crypto.subtle.digest(algo, encoded);
+      const hex = Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+      html += '<div class="result-row" style="cursor:pointer" onclick="copyText(this.querySelector(\'.btn\'),\'' + hex + '\')"><span class="result-key">' + algo + '</span><span class="result-val" style="font-size:12px;">' + hex + '</span><button class="btn btn-secondary btn-sm" style="margin-left:8px;flex-shrink:0">Copy</button></div>';
+    }
+  }
+  el.innerHTML = html;
+  el.style.display = 'block';
+}
+// Simple MD5 implementation
+function md5(s){function L(k,d){return(k<<d)|(k>>>(32-d))}function K(G,k){var I,d,F,H,x;F=(G&2147483648);H=(k&2147483648);I=(G&1073741824);d=(k&1073741824);x=(G&1073741823)+(k&1073741823);if(I&d)return(x^2147483648^F^H);if(I|d){if(x&1073741824)return(x^3221225472^F^H);else return(x^1073741824^F^H)}else return(x^F^H)}function r(d,F,k){return(d&F)|((~d)&k)}function q(d,F,k){return(d&k)|(F&(~k))}function p(d,F,k){return(d^F^k)}function n(d,F,k){return(F^(d|(~k)))}function u(G,F,aa,Z,k,H,I){G=K(G,K(K(r(F,aa,Z),k),I));return K(L(G,H),F)}function f(G,F,aa,Z,k,H,I){G=K(G,K(K(q(F,aa,Z),k),I));return K(L(G,H),F)}function D(G,F,aa,Z,k,H,I){G=K(G,K(K(p(F,aa,Z),k),I));return K(L(G,H),F)}function t(G,F,aa,Z,k,H,I){G=K(G,K(K(n(F,aa,Z),k),I));return K(L(G,H),F)}function e(G){var Z;var F=G.length;var x=F+8;var k=(x-(x%64))/64;var I=(k+1)*16;var aa=Array(I-1);var d=0;var H=0;while(H<F){Z=(H-(H%4))/4;d=(H%4)*8;aa[Z]=(aa[Z]|(G.charCodeAt(H)<<d));H++}Z=(H-(H%4))/4;d=(H%4)*8;aa[Z]=aa[Z]|(128<<d);aa[I-2]=F<<3;aa[I-1]=F>>>29;return aa}function B(x){var k="",F="",G,d;for(d=0;d<=3;d++){G=(x>>>(d*8))&255;F="0"+G.toString(16);k=k+F.substr(F.length-2,2)}return k}var C=Array();var P,h,E,v,g,Y,X,W,V;var S=7,Q=12,N=17,M=22;var A=5,z=9,y=14,w=20;var o=4,m=11,l=16,j=23;var J=6,I=10,G=15,F=21;s=unescape(encodeURIComponent(s));C=e(s);Y=1732584193;X=4023233417;W=2562383102;V=271733878;for(P=0;P<C.length;P+=16){h=Y;E=X;v=W;g=V;Y=u(Y,X,W,V,C[P+0],S,3614090360);V=u(V,Y,X,W,C[P+1],Q,3905402710);W=u(W,V,Y,X,C[P+2],N,606105819);X=u(X,W,V,Y,C[P+3],M,3250441966);Y=u(Y,X,W,V,C[P+4],S,4118548399);V=u(V,Y,X,W,C[P+5],Q,1200080426);W=u(W,V,Y,X,C[P+6],N,2821735955);X=u(X,W,V,Y,C[P+7],M,4249261313);Y=u(Y,X,W,V,C[P+8],S,1770035416);V=u(V,Y,X,W,C[P+9],Q,2336552879);W=u(W,V,Y,X,C[P+10],N,4294925233);X=u(X,W,V,Y,C[P+11],M,2304563134);Y=u(Y,X,W,V,C[P+12],S,1804603682);V=u(V,Y,X,W,C[P+13],Q,4254626195);W=u(W,V,Y,X,C[P+14],N,2792965006);X=u(X,W,V,Y,C[P+15],M,1236535329);Y=f(Y,X,W,V,C[P+1],A,4129170786);V=f(V,Y,X,W,C[P+6],z,3225465664);W=f(W,V,Y,X,C[P+11],y,643717713);X=f(X,W,V,Y,C[P+0],w,3921069994);Y=f(Y,X,W,V,C[P+5],A,3593408605);V=f(V,Y,X,W,C[P+10],z,38016083);W=f(W,V,Y,X,C[P+15],y,3634488961);X=f(X,W,V,Y,C[P+4],w,3889429448);Y=f(Y,X,W,V,C[P+9],A,568446438);V=f(V,Y,X,W,C[P+14],z,3275163606);W=f(W,V,Y,X,C[P+3],y,4107603335);X=f(X,W,V,Y,C[P+8],w,1163531501);Y=f(Y,X,W,V,C[P+13],A,2850285829);V=f(V,Y,X,W,C[P+2],z,4243563512);W=f(W,V,Y,X,C[P+7],y,1735328473);X=f(X,W,V,Y,C[P+12],w,2368359562);Y=D(Y,X,W,V,C[P+5],o,4294588738);V=D(V,Y,X,W,C[P+8],m,2272392833);W=D(W,V,Y,X,C[P+11],l,1839030562);X=D(X,W,V,Y,C[P+14],j,4259657740);Y=D(Y,X,W,V,C[P+1],o,2763975236);V=D(V,Y,X,W,C[P+4],m,1272893353);W=D(W,V,Y,X,C[P+7],l,4139469664);X=D(X,W,V,Y,C[P+10],j,3200236656);Y=D(Y,X,W,V,C[P+13],o,681279174);V=D(V,Y,X,W,C[P+0],m,3936430074);W=D(W,V,Y,X,C[P+3],l,3572445317);X=D(X,W,V,Y,C[P+6],j,76029189);Y=D(Y,X,W,V,C[P+9],o,3654602809);V=D(V,Y,X,W,C[P+12],m,3873151461);W=D(W,V,Y,X,C[P+15],l,530742520);X=D(X,W,V,Y,C[P+2],j,3299628645);Y=t(Y,X,W,V,C[P+0],J,4096336452);V=t(V,Y,X,W,C[P+7],I,1126891415);W=t(W,V,Y,X,C[P+14],G,2878612391);X=t(X,W,V,Y,C[P+5],F,4237533241);Y=t(Y,X,W,V,C[P+12],J,1700485571);V=t(V,Y,X,W,C[P+3],I,2399980690);W=t(W,V,Y,X,C[P+10],G,4293915773);X=t(X,W,V,Y,C[P+1],F,2240044497);Y=t(Y,X,W,V,C[P+8],J,1873313359);V=t(V,Y,X,W,C[P+15],I,4264355552);W=t(W,V,Y,X,C[P+6],G,2734768916);X=t(X,W,V,Y,C[P+13],F,1309151649);Y=t(Y,X,W,V,C[P+4],J,4149444226);V=t(V,Y,X,W,C[P+11],I,3174756917);W=t(W,V,Y,X,C[P+2],G,718787259);X=t(X,W,V,Y,C[P+9],F,3951481745);Y=K(Y,h);X=K(X,E);W=K(W,v);V=K(V,g)}return(B(Y)+B(X)+B(W)+B(V)).toLowerCase()}
+
+// Copy helpers
+function copyResult(id) {
+  const el = document.getElementById(id);
+  const text = el.value !== undefined ? el.value : el.textContent;
+  navigator.clipboard.writeText(text);
+}
+function copyText(btn, text) {
+  navigator.clipboard.writeText(text);
+  btn.textContent = 'Copied!';
+  btn.classList.add('copied');
+  setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1500);
+}
+
+// Auto-format on load
+formatJson();
+</script>
+</body>
+</html>
